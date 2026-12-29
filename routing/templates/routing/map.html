@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotter Fuel Route Optimizer</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #111827; color: #f9fafb; padding: 12px 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    header input { padding: 7px 10px; border-radius: 6px; border: 1px solid #374151; font-size: 14px; width: 200px; }
+    header button { padding: 8px 16px; border-radius: 6px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    header button:hover { background: #1d4ed8; }
+    #summary { background: #f3f4f6; padding: 8px 18px; font-size: 13px; color: #1f2937; border-bottom: 1px solid #e5e7eb; }
+    #map { flex: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Fuel Route Optimizer</strong>
+    <input id="start" type="text" value="{{ default_start }}" placeholder="Start (e.g. Los Angeles, CA)" />
+    <input id="finish" type="text" value="{{ default_finish }}" placeholder="Finish (e.g. New York, NY)" />
+    <button onclick="planRoute()">Plan Optimal Route</button>
+  </header>
+  <div id="summary">Enter US origin and destination to calculate the lowest-cost fuel stops (500 mi range, 10 mpg).</div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map").setView([39.5, -98.35], 4);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    const layer = L.layerGroup().addTo(map);
+
+    async function planRoute() {
+      const start = document.getElementById("start").value.trim();
+      const finish = document.getElementById("finish").value.trim();
+      const summary = document.getElementById("summary");
+      summary.textContent = "Calculating optimal route and fuel stops...";
+      layer.clearLayers();
+      try {
+        const res = await fetch("/api/v1/route-plan/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ start, finish, include_geometry: true })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          summary.textContent = "Error: " + (data.error || JSON.stringify(data));
+          return;
+        }
+        const latlngs = data.geometry.coordinates.map(c => [c[1], c[0]]);
+        const line = L.polyline(latlngs, { color: "#2563eb", weight: 4 }).addTo(layer);
+        L.marker([data.route.start.latitude, data.route.start.longitude]).addTo(layer)
+          .bindPopup(`<strong>Start:</strong> ${data.route.start.display_name}`);
+        L.marker([data.route.finish.latitude, data.route.finish.longitude]).addTo(layer)
+          .bindPopup(`<strong>Finish:</strong> ${data.route.finish.display_name}`);
+        data.fuel_stops.forEach(s => {
+          L.circleMarker([s.latitude, s.longitude], {
+            radius: 7, color: "#065f46", fillColor: "#10b981", fillOpacity: 0.9, weight: 2
+          }).addTo(layer).bindPopup(
+            `<strong>Stop #${s.stop_number}: ${s.name}</strong><br>${s.city}, ${s.state} (mi ${s.mile_marker})<br>` +
+            `$${s.retail_price_per_gallon.toFixed(3)}/gal · Buy ${s.gallons_purchased.toFixed(1)} gal ($${s.cost_usd.toFixed(2)})`
+          );
+        });
+        map.fitBounds(line.getBounds(), { padding: [30, 30] });
+        summary.innerHTML =
+          `<strong>${data.route.distance_miles} mi</strong> · ` +
+          `<strong>${data.fuel_summary.stops_count} stops</strong> · ` +
+          `En-route fuel purchased: <strong>$${data.fuel_summary.total_fuel_cost_usd.toFixed(2)}</strong> ` +
+          `(${data.fuel_summary.total_fuel_purchased_gallons} gal) · ` +
+          `Est. full-trip fuel cost: <strong>$${data.fuel_summary.estimated_trip_fuel_cost_usd.toFixed(2)}</strong> · ` +
+          `External calls: <strong>${data.meta.total_external_calls}</strong> · ` +
+          `Time: <strong>${data.meta.response_time_ms} ms</strong>`;
+      } catch (err) {
+        summary.textContent = "Request failed: " + err;
+      }
+    }
+    planRoute();
+  </script>
+</body>
+</html>

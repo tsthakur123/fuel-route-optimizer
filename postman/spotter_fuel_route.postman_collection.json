@@ -1,0 +1,55 @@
+{
+  "info": {
+    "name": "Spotter Fuel Route Optimizer",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection for testing the Spotter Labs Backend Django Engineer assessment API."
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/health/"
+      }
+    },
+    {
+      "name": "LA to New York (Cross-Country)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Los Angeles, CA\",\n  \"finish\": \"New York, NY\",\n  \"corridor_miles\": 15,\n  \"start_full\": true,\n  \"include_geometry\": true\n}"
+        },
+        "url": "{{base_url}}/api/v1/route-plan/"
+      }
+    },
+    {
+      "name": "Dallas to Denver (~780 mi)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Denver, CO\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/route-plan/"
+      }
+    },
+    {
+      "name": "Short Trip (<500 mi, 0 stops)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Austin, TX\",\n  \"finish\": \"Dallas, TX\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/route-plan/"
+      }
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" }
+  ]
+}
